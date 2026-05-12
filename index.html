@@ -1,0 +1,727 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>CodeForge AI — Coding Assistant</title>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet"/>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:        #0d1117;
+      --surface:   #161b22;
+      --border:    #30363d;
+      --border2:   #21262d;
+      --text:      #e6edf3;
+      --muted:     #8b949e;
+      --dim:       #484f58;
+      --accent:    #f7931a;
+      --accent2:   #f15a24;
+      --blue:      #1f6feb;
+      --code-bg:   #0d1117;
+    }
+
+    html, body {
+      height: 100%;
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'IBM Plex Sans', sans-serif;
+      font-size: 15px;
+      line-height: 1.6;
+    }
+
+    /* ── LAYOUT ── */
+    #app {
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+      max-width: 900px;
+      margin: 0 auto;
+    }
+
+    /* ── HEADER ── */
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 14px 24px;
+      border-bottom: 1px solid var(--border2);
+      flex-shrink: 0;
+    }
+    .logo { display: flex; align-items: center; gap: 12px; }
+    .logo-icon {
+      width: 40px; height: 40px; border-radius: 10px;
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      display: flex; align-items: center; justify-content: center;
+      font-size: 20px;
+      box-shadow: 0 0 20px rgba(247,147,26,.3);
+    }
+    .logo-name { font-size: 17px; font-weight: 700; letter-spacing: -.02em; }
+    .logo-name span { color: var(--accent); }
+    .logo-sub { font-size: 10.5px; color: var(--muted); font-weight: 600; letter-spacing: .06em; }
+
+    #new-chat-btn {
+      display: none;
+      background: transparent;
+      border: 1px solid var(--border);
+      color: var(--muted);
+      border-radius: 8px;
+      padding: 6px 14px;
+      cursor: pointer;
+      font-size: 12px;
+      font-weight: 600;
+      font-family: inherit;
+      transition: color .2s, border-color .2s;
+    }
+    #new-chat-btn:hover { color: var(--accent); border-color: rgba(247,147,26,.4); }
+
+    /* ── SETUP SCREEN ── */
+    #setup-screen {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 28px;
+      padding: 40px 24px;
+      animation: fadeUp .4s ease;
+    }
+    #setup-screen h2 {
+      font-size: 26px; font-weight: 700; letter-spacing: -.03em;
+      background: linear-gradient(135deg, #f0f6fc, var(--accent));
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+    }
+    #setup-screen p { color: var(--muted); font-size: 14px; text-align: center; max-width: 420px; }
+    .api-box {
+      width: 100%; max-width: 480px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 24px;
+      display: flex; flex-direction: column; gap: 14px;
+    }
+    .api-box label { font-size: 13px; font-weight: 600; color: var(--muted); letter-spacing: .04em; }
+    .api-box input {
+      width: 100%;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 10px 14px;
+      color: var(--text);
+      font-size: 14px;
+      font-family: 'JetBrains Mono', monospace;
+      outline: none;
+      transition: border-color .2s;
+    }
+    .api-box input:focus { border-color: var(--accent); }
+    .api-box input::placeholder { color: var(--dim); }
+    #start-btn {
+      width: 100%;
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      border: none; border-radius: 10px;
+      color: #fff; font-size: 15px; font-weight: 700;
+      padding: 13px; cursor: pointer;
+      font-family: inherit;
+      box-shadow: 0 0 24px rgba(247,147,26,.35);
+      transition: opacity .2s, transform .15s;
+    }
+    #start-btn:hover { opacity: .88; transform: scale(.98); }
+    .api-note {
+      font-size: 12px; color: var(--dim); text-align: center;
+    }
+    .api-note a { color: var(--accent); text-decoration: none; }
+    .api-note a:hover { text-decoration: underline; }
+
+    /* ── CHAT SCREEN ── */
+    #chat-screen { display: none; flex-direction: column; flex: 1; overflow: hidden; }
+
+    /* ── MESSAGES ── */
+    #messages {
+      flex: 1;
+      overflow-y: auto;
+      padding: 24px 24px 0;
+      scroll-behavior: smooth;
+    }
+    #messages::-webkit-scrollbar { width: 5px; }
+    #messages::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+
+    /* ── WELCOME ── */
+    #welcome {
+      display: flex; flex-direction: column;
+      align-items: center; justify-content: center;
+      min-height: calc(100vh - 180px);
+      gap: 28px;
+      animation: fadeUp .4s ease;
+    }
+    #welcome .hero-icon {
+      font-size: 52px;
+      filter: drop-shadow(0 0 22px rgba(247,147,26,.5));
+    }
+    #welcome h1 {
+      font-size: 30px; font-weight: 700; letter-spacing: -.03em; text-align: center;
+      background: linear-gradient(135deg, #f0f6fc, var(--accent));
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+    }
+    #welcome p { color: var(--muted); font-size: 15px; text-align: center; }
+    .suggestions {
+      display: grid; grid-template-columns: repeat(3, 1fr);
+      gap: 10px; width: 100%; max-width: 600px;
+    }
+    .sug-btn {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 11px; padding: 13px 15px;
+      cursor: pointer; color: var(--text);
+      text-align: left; font-family: inherit;
+      transition: background .2s, border-color .2s, transform .15s;
+    }
+    .sug-btn:hover {
+      background: #1f2937;
+      border-color: rgba(247,147,26,.45);
+      transform: translateY(-2px);
+    }
+    .sug-btn .sug-icon { font-size: 20px; margin-bottom: 6px; }
+    .sug-btn .sug-label { font-size: 12.5px; font-weight: 600; color: #c9d1d9; }
+
+    /* ── MESSAGE BUBBLES ── */
+    .msg { display: flex; flex-direction: column; margin-bottom: 22px; animation: fadeUp .3s ease; }
+    .msg.user { align-items: flex-end; }
+    .msg.assistant { align-items: flex-start; }
+
+    .msg-row { display: flex; align-items: flex-start; gap: 10px; max-width: 86%; }
+    .msg.user .msg-row { flex-direction: row-reverse; }
+
+    .avatar {
+      width: 34px; height: 34px; border-radius: 50%; flex-shrink: 0;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 15px;
+    }
+    .msg.user .avatar {
+      background: linear-gradient(135deg, var(--blue), #388bfd);
+      box-shadow: 0 0 12px rgba(31,111,235,.4);
+    }
+    .msg.assistant .avatar {
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      box-shadow: 0 0 12px rgba(247,147,26,.4);
+    }
+
+    .bubble {
+      padding: 12px 16px;
+      border-radius: 18px;
+      font-size: 14.5px;
+      line-height: 1.75;
+      word-break: break-word;
+      white-space: pre-wrap;
+    }
+    .msg.user .bubble {
+      background: rgba(31,111,235,.13);
+      border: 1px solid rgba(31,111,235,.3);
+      border-radius: 18px 4px 18px 18px;
+      color: var(--text);
+    }
+    .msg.assistant .bubble {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 4px 18px 18px 18px;
+      color: var(--text);
+    }
+
+    /* ── CODE BLOCKS ── */
+    .code-wrap {
+      background: var(--code-bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      margin: 10px 0;
+      overflow: hidden;
+      font-family: 'JetBrains Mono', monospace;
+    }
+    .code-header {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 7px 14px;
+      background: #161b22;
+      border-bottom: 1px solid var(--border);
+    }
+    .code-lang { font-size: 11.5px; font-weight: 600; color: var(--muted); letter-spacing: .05em; }
+    .copy-btn {
+      background: transparent;
+      border: 1px solid var(--border);
+      color: var(--muted);
+      border-radius: 6px;
+      padding: 3px 10px;
+      cursor: pointer;
+      font-size: 11px;
+      font-weight: 600;
+      font-family: inherit;
+      transition: background .2s, color .2s;
+    }
+    .copy-btn.copied { background: var(--blue); color: #fff; border-color: var(--blue); }
+    .code-body {
+      margin: 0; padding: 16px;
+      overflow-x: auto;
+      font-size: 13.5px; line-height: 1.7;
+      color: #e6edf3;
+      white-space: pre;
+    }
+
+    /* ── TYPING INDICATOR ── */
+    #typing {
+      display: none;
+      align-items: center; gap: 10px;
+      margin-bottom: 22px;
+    }
+    .typing-avatar {
+      width: 34px; height: 34px; border-radius: 50%;
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      display: flex; align-items: center; justify-content: center;
+      font-size: 15px;
+      box-shadow: 0 0 12px rgba(247,147,26,.4);
+      flex-shrink: 0;
+    }
+    .typing-bubble {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 4px 18px 18px 18px;
+      padding: 14px 18px;
+      display: flex; gap: 5px; align-items: center;
+    }
+    .dot {
+      width: 7px; height: 7px; border-radius: 50%;
+      background: var(--accent);
+      animation: bounce 1.2s ease-in-out infinite;
+    }
+    .dot:nth-child(2) { animation-delay: .2s; }
+    .dot:nth-child(3) { animation-delay: .4s; }
+
+    /* ── ERROR ── */
+    #error-box {
+      display: none;
+      background: #2d1010;
+      border: 1px solid #7f2020;
+      border-radius: 10px;
+      padding: 12px 16px;
+      color: #ff8080;
+      font-size: 13px;
+      margin-bottom: 14px;
+    }
+
+    /* ── INPUT AREA ── */
+    #input-area {
+      padding: 14px 24px 20px;
+      border-top: 1px solid var(--border2);
+      flex-shrink: 0;
+    }
+    .input-box {
+      display: flex; align-items: flex-end; gap: 10px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 10px 12px;
+      transition: border-color .2s;
+    }
+    .input-box:focus-within { border-color: rgba(247,147,26,.5); }
+    #user-input {
+      flex: 1;
+      background: transparent;
+      border: none; outline: none;
+      color: var(--text);
+      font-size: 14.5px;
+      line-height: 1.6;
+      font-family: inherit;
+      resize: none;
+      max-height: 160px;
+      overflow-y: auto;
+      caret-color: var(--accent);
+    }
+    #user-input::placeholder { color: var(--dim); }
+    #send-btn {
+      width: 36px; height: 36px; flex-shrink: 0;
+      border-radius: 9px;
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      border: none; cursor: pointer;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 17px; color: #fff;
+      box-shadow: 0 0 14px rgba(247,147,26,.35);
+      transition: opacity .15s, transform .15s;
+    }
+    #send-btn:hover:not(:disabled) { opacity: .85; transform: scale(.96); }
+    #send-btn:disabled { opacity: .35; cursor: not-allowed; }
+    .input-hint { text-align: center; margin-top: 8px; font-size: 11px; color: var(--dim); }
+
+    /* ── ANIMATIONS ── */
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(10px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+    @keyframes bounce {
+      0%, 80%, 100% { transform: translateY(0); }
+      40%           { transform: translateY(-8px); }
+    }
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+    .spinner {
+      width: 15px; height: 15px; border-radius: 50%;
+      border: 2px solid rgba(255,255,255,.3);
+      border-top-color: #fff;
+      animation: spin .7s linear infinite;
+    }
+
+    @media (max-width: 520px) {
+      .suggestions { grid-template-columns: repeat(2, 1fr); }
+      #app { max-width: 100%; }
+      header { padding: 12px 16px; }
+      #messages { padding: 16px 16px 0; }
+      #input-area { padding: 12px 16px 16px; }
+    }
+  </style>
+</head>
+<body>
+
+<div id="app">
+
+  <!-- HEADER -->
+  <header>
+    <div class="logo">
+      <div class="logo-icon">⚡</div>
+      <div>
+        <div class="logo-name">CodeForge <span>AI</span></div>
+        <div class="logo-sub">POWERED BY CLAUDE · CODING SPECIALIST</div>
+      </div>
+    </div>
+    <button id="new-chat-btn">New Chat</button>
+  </header>
+
+  <!-- SETUP SCREEN -->
+  <div id="setup-screen">
+    <div style="text-align:center">
+      <div style="font-size:50px;margin-bottom:14px;filter:drop-shadow(0 0 22px rgba(247,147,26,.5))">⚡</div>
+      <h2>Welcome to CodeForge AI</h2>
+      <p style="margin-top:8px">Enter your Anthropic API key to start coding smarter.</p>
+    </div>
+    <div class="api-box">
+      <label>ANTHROPIC API KEY</label>
+      <input type="password" id="api-key-input" placeholder="sk-ant-..." autocomplete="off"/>
+      <button id="start-btn">Launch CodeForge AI →</button>
+      <p class="api-note">
+        Your key stays in the browser — never sent anywhere else.<br/>
+        Get a key at <a href="https://console.anthropic.com" target="_blank">console.anthropic.com</a>
+      </p>
+    </div>
+  </div>
+
+  <!-- CHAT SCREEN -->
+  <div id="chat-screen">
+    <div id="messages">
+
+      <!-- Welcome / suggestions -->
+      <div id="welcome">
+        <div class="hero-icon">⚡</div>
+        <h1>What will you build?</h1>
+        <p>Debug, write, review, or optimize — any language, any problem.</p>
+        <div class="suggestions">
+          <button class="sug-btn" data-prompt="Help me debug this code:">
+            <div class="sug-icon">🐛</div>
+            <div class="sug-label">Debug my code</div>
+          </button>
+          <button class="sug-btn" data-prompt="Optimize this code for performance:">
+            <div class="sug-icon">⚡</div>
+            <div class="sug-label">Optimize performance</div>
+          </button>
+          <button class="sug-btn" data-prompt="Please review this code and suggest improvements:">
+            <div class="sug-icon">🔍</div>
+            <div class="sug-label">Code review</div>
+          </button>
+          <button class="sug-btn" data-prompt="Write a function that:">
+            <div class="sug-icon">📝</div>
+            <div class="sug-label">Write a function</div>
+          </button>
+          <button class="sug-btn" data-prompt="Explain how this works:">
+            <div class="sug-icon">💡</div>
+            <div class="sug-label">Explain concept</div>
+          </button>
+          <button class="sug-btn" data-prompt="Convert this code from one language to another:">
+            <div class="sug-icon">🔄</div>
+            <div class="sug-label">Convert language</div>
+          </button>
+        </div>
+      </div>
+
+      <!-- Typing indicator -->
+      <div id="typing">
+        <div class="typing-avatar">⚡</div>
+        <div class="typing-bubble">
+          <div class="dot"></div>
+          <div class="dot"></div>
+          <div class="dot"></div>
+        </div>
+      </div>
+
+      <!-- Error box -->
+      <div id="error-box"></div>
+
+      <div id="bottom-anchor"></div>
+    </div>
+
+    <!-- Input area -->
+    <div id="input-area">
+      <div class="input-box">
+        <textarea id="user-input" rows="1"
+          placeholder="Ask anything about code… (Shift+Enter for new line)"></textarea>
+        <button id="send-btn" disabled>↑</button>
+      </div>
+      <div class="input-hint">CodeForge AI can make mistakes — always review critical code</div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+  // ── STATE ──
+  let apiKey = '';
+  let messages = [];
+  let loading = false;
+
+  const SYSTEM = `You are CodeForge AI — an elite coding assistant with deep expertise across all programming languages, frameworks, architectures, and paradigms. You help developers write, debug, review, explain, and optimize code.
+
+Guidelines:
+- Always provide clean, production-ready, well-commented code
+- When writing code, wrap it in triple backticks with the language name
+- Explain complex concepts clearly but concisely
+- Point out potential bugs, edge cases, security issues, or performance problems
+- Suggest best practices and modern patterns
+- Be direct and precise — developers value accuracy over verbosity
+- When debugging, walk through the logic step by step
+- Support any language: Python, JavaScript, TypeScript, Rust, Go, C++, Java, SQL, Bash, and more`;
+
+  // ── ELEMENTS ──
+  const setupScreen  = document.getElementById('setup-screen');
+  const chatScreen   = document.getElementById('chat-screen');
+  const apiInput     = document.getElementById('api-key-input');
+  const startBtn     = document.getElementById('start-btn');
+  const messagesEl   = document.getElementById('messages');
+  const welcome      = document.getElementById('welcome');
+  const typingEl     = document.getElementById('typing');
+  const errorBox     = document.getElementById('error-box');
+  const userInput    = document.getElementById('user-input');
+  const sendBtn      = document.getElementById('send-btn');
+  const newChatBtn   = document.getElementById('new-chat-btn');
+  const bottomAnchor = document.getElementById('bottom-anchor');
+
+  // ── SETUP ──
+  startBtn.addEventListener('click', () => {
+    const key = apiInput.value.trim();
+    if (!key.startsWith('sk-')) {
+      apiInput.style.borderColor = '#f15a24';
+      apiInput.focus();
+      return;
+    }
+    apiKey = key;
+    setupScreen.style.display = 'none';
+    chatScreen.style.display = 'flex';
+    userInput.focus();
+  });
+
+  apiInput.addEventListener('keydown', e => { if (e.key === 'Enter') startBtn.click(); });
+
+  // ── SUGGESTIONS ──
+  document.querySelectorAll('.sug-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      userInput.value = btn.dataset.prompt;
+      autoResize();
+      updateSendBtn();
+      userInput.focus();
+    });
+  });
+
+  // ── NEW CHAT ──
+  newChatBtn.addEventListener('click', () => {
+    messages = [];
+    // Remove all message elements
+    document.querySelectorAll('.msg').forEach(el => el.remove());
+    welcome.style.display = 'flex';
+    newChatBtn.style.display = 'none';
+    hideError();
+  });
+
+  // ── INPUT ──
+  userInput.addEventListener('input', () => { autoResize(); updateSendBtn(); });
+  userInput.addEventListener('keydown', e => {
+    if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendMessage(); }
+  });
+  sendBtn.addEventListener('click', sendMessage);
+
+  function autoResize() {
+    userInput.style.height = 'auto';
+    userInput.style.height = Math.min(userInput.scrollHeight, 160) + 'px';
+  }
+
+  function updateSendBtn() {
+    sendBtn.disabled = !userInput.value.trim() || loading;
+  }
+
+  // ── PARSE & RENDER ──
+  function parseAndRender(text) {
+    const frag = document.createDocumentFragment();
+    const regex = /```(\w+)?\n?([\s\S]*?)```/g;
+    let last = 0, match;
+
+    while ((match = regex.exec(text)) !== null) {
+      if (match.index > last) {
+        const span = document.createElement('span');
+        span.style.whiteSpace = 'pre-wrap';
+        span.textContent = text.slice(last, match.index);
+        frag.appendChild(span);
+      }
+      frag.appendChild(makeCodeBlock(match[1] || 'code', match[2].trim()));
+      last = match.index + match[0].length;
+    }
+
+    if (last < text.length) {
+      const span = document.createElement('span');
+      span.style.whiteSpace = 'pre-wrap';
+      span.textContent = text.slice(last);
+      frag.appendChild(span);
+    }
+    return frag;
+  }
+
+  function makeCodeBlock(lang, code) {
+    const wrap = document.createElement('div');
+    wrap.className = 'code-wrap';
+
+    const hdr = document.createElement('div');
+    hdr.className = 'code-header';
+
+    const langEl = document.createElement('span');
+    langEl.className = 'code-lang';
+    langEl.textContent = lang.toUpperCase();
+
+    const copyBtn = document.createElement('button');
+    copyBtn.className = 'copy-btn';
+    copyBtn.textContent = 'Copy';
+    copyBtn.addEventListener('click', () => {
+      navigator.clipboard.writeText(code).then(() => {
+        copyBtn.textContent = '✓ Copied';
+        copyBtn.classList.add('copied');
+        setTimeout(() => { copyBtn.textContent = 'Copy'; copyBtn.classList.remove('copied'); }, 2000);
+      });
+    });
+
+    hdr.appendChild(langEl);
+    hdr.appendChild(copyBtn);
+
+    const pre = document.createElement('pre');
+    pre.className = 'code-body';
+    const codeEl = document.createElement('code');
+    codeEl.textContent = code;
+    pre.appendChild(codeEl);
+
+    wrap.appendChild(hdr);
+    wrap.appendChild(pre);
+    return wrap;
+  }
+
+  function appendMessage(role, content) {
+    welcome.style.display = 'none';
+    newChatBtn.style.display = 'block';
+
+    const msg = document.createElement('div');
+    msg.className = `msg ${role}`;
+
+    const row = document.createElement('div');
+    row.className = 'msg-row';
+
+    const avatar = document.createElement('div');
+    avatar.className = 'avatar';
+    avatar.textContent = role === 'user' ? '👤' : '⚡';
+
+    const bubble = document.createElement('div');
+    bubble.className = 'bubble';
+
+    if (role === 'assistant') {
+      bubble.appendChild(parseAndRender(content));
+    } else {
+      bubble.style.whiteSpace = 'pre-wrap';
+      bubble.textContent = content;
+    }
+
+    row.appendChild(avatar);
+    row.appendChild(bubble);
+    msg.appendChild(row);
+
+    messagesEl.insertBefore(msg, typingEl);
+    scrollBottom();
+  }
+
+  function scrollBottom() {
+    bottomAnchor.scrollIntoView({ behavior: 'smooth' });
+  }
+
+  function showTyping() { typingEl.style.display = 'flex'; scrollBottom(); }
+  function hideTyping() { typingEl.style.display = 'none'; }
+
+  function showError(msg) {
+    errorBox.textContent = '⚠️ ' + msg;
+    errorBox.style.display = 'block';
+    scrollBottom();
+  }
+  function hideError() { errorBox.style.display = 'none'; }
+
+  // ── SEND ──
+  async function sendMessage() {
+    const text = userInput.value.trim();
+    if (!text || loading) return;
+
+    loading = true;
+    userInput.value = '';
+    userInput.style.height = 'auto';
+    updateSendBtn();
+    sendBtn.innerHTML = '<div class="spinner"></div>';
+    hideError();
+
+    messages.push({ role: 'user', content: text });
+    appendMessage('user', text);
+    showTyping();
+
+    try {
+      const res = await fetch('https://api.anthropic.com/v1/messages', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-api-key': apiKey,
+          'anthropic-version': '2023-06-01',
+          'anthropic-dangerous-direct-browser-tool-use': 'true',
+        },
+        body: JSON.stringify({
+          model: 'claude-sonnet-4-20250514',
+          max_tokens: 4096,
+          system: SYSTEM,
+          messages,
+        }),
+      });
+
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.error?.message || `HTTP ${res.status}`);
+      }
+
+      const data = await res.json();
+      const reply = (data.content || []).map(b => b.text || '').join('');
+      messages.push({ role: 'assistant', content: reply });
+      hideTyping();
+      appendMessage('assistant', reply);
+
+    } catch (err) {
+      hideTyping();
+      showError(err.message || 'Something went wrong. Check your API key and try again.');
+      messages.pop(); // remove failed user message from history
+    } finally {
+      loading = false;
+      sendBtn.innerHTML = '↑';
+      updateSendBtn();
+    }
+  }
+</script>
+</body>
+</html>
